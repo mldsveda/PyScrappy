@@ -1,6 +1,7 @@
 """Tests for pyscrappy.generic.scraper."""
 
-from unittest.mock import MagicMock, patch
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from pyscrappy.core.models import ScrapeResult
 from pyscrappy.generic.scraper import GenericScraper
@@ -228,6 +229,90 @@ class TestGenericScraperPagination:
         assert len(result.data) == 2
         assert result.metadata.total_pages == 2
         assert len(result.metadata.source_urls) == 2
+        scraper.close()
+
+    def test_stops_when_the_next_page_was_already_fetched(self):
+        """A next link pointing back at a visited page must not be fetched again."""
+        page1 = """
+        <html><body>
+            <p>Page 1 content that is long enough to be captured by the text extractor.</p>
+            <a href="/page/2">Next</a>
+        </body></html>
+        """
+        page2 = """
+        <html><body>
+            <p>Page 2 content that is long enough to be captured by the text extractor.</p>
+            <a href="/page/1">Next</a>
+        </body></html>
+        """
+        scraper = GenericScraper()
+        mock_http = MagicMock()
+        mock_http.get_html.side_effect = [page1, page2]
+        scraper._http = mock_http
+
+        result = scraper.scrape(url="https://example.com/page/1", max_pages=5)
+
+        assert mock_http.get_html.call_count == 2
+        assert result.metadata.total_pages == 2
+        assert result.metadata.source_urls == [
+            "https://example.com/page/1",
+            "https://example.com/page/2",
+        ]
+        assert len(result.data) == 2
+        scraper.close()
+
+    def test_stops_when_the_next_page_points_to_itself(self):
+        """A page whose next link points at itself is fetched once, not max_pages times."""
+        page = """
+        <html><body>
+            <p>Only page with long enough content for the extractor.</p>
+            <a href="/page/1">Next</a>
+        </body></html>
+        """
+        scraper = GenericScraper()
+        mock_http = MagicMock()
+        mock_http.get_html.return_value = page
+        scraper._http = mock_http
+
+        result = scraper.scrape(url="https://example.com/page/1", max_pages=5)
+
+        assert mock_http.get_html.call_count == 1
+        assert result.metadata.total_pages == 1
+        assert len(result.data) == 1
+        scraper.close()
+
+    def test_async_stops_when_the_next_page_was_already_fetched(self):
+        """The async path applies the same rule as the sync one."""
+        page1 = """
+        <html><body>
+            <p>Page 1 content that is long enough to be captured by the text extractor.</p>
+            <a href="/page/2">Next</a>
+        </body></html>
+        """
+        page2 = """
+        <html><body>
+            <p>Page 2 content that is long enough to be captured by the text extractor.</p>
+            <a href="/page/1">Next</a>
+        </body></html>
+        """
+        mock_client = MagicMock()
+        mock_client.get_html = AsyncMock(side_effect=[page1, page2])
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+
+        scraper = GenericScraper()
+        with patch("pyscrappy.core.async_http.AsyncHttpClient", return_value=mock_client):
+            result = asyncio.run(
+                scraper.scrape_async(url="https://example.com/page/1", max_pages=5)
+            )
+
+        assert mock_client.get_html.await_count == 2
+        assert result.metadata.total_pages == 2
+        assert result.metadata.source_urls == [
+            "https://example.com/page/1",
+            "https://example.com/page/2",
+        ]
+        assert len(result.data) == 2
         scraper.close()
 
     def test_stops_when_no_next_page(self):

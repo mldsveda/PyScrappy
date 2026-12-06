@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup, Tag
@@ -79,6 +80,19 @@ def find_next_page_url(soup: BeautifulSoup, current_url: str) -> str | None:
                 return url
 
     return None
+
+
+def next_unvisited_page(next_url: str | None, visited: Collection[str]) -> str | None:
+    """The next page to fetch, or None when it has already been visited.
+
+    A pagination that points back at a page already fetched - a next link
+    that loops, or a site that always links back to page 1 - would otherwise
+    re-fetch that page, and duplicate its items, until the page cap is
+    reached. The sitemap walk applies the same rule to the URLs it collects.
+    """
+    if next_url is None or next_url in visited:
+        return None
+    return next_url
 
 
 def _page_step(current_url: str, page_links: list[tuple[int, str]]) -> int | None:

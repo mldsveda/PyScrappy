@@ -17,7 +17,7 @@ from pyscrappy.generic.extractors import (
     TableExtractor,
     TextExtractor,
 )
-from pyscrappy.generic.pagination import find_next_page_url
+from pyscrappy.generic.pagination import find_next_page_url, next_unvisited_page
 
 logger = logging.getLogger("pyscrappy.generic")
 
@@ -122,7 +122,7 @@ class GenericScraper(BaseScraper):
 
             # Find next page
             if page_num < max_pages:
-                current_url = find_next_page_url(soup, current_url)
+                current_url = next_unvisited_page(find_next_page_url(soup, current_url), visited)
             else:
                 current_url = None
 
@@ -177,7 +177,9 @@ class GenericScraper(BaseScraper):
                     all_data.append(self._extract_all(soup, current_url))
 
                 current_url = (
-                    find_next_page_url(soup, current_url) if page_num < max_pages else None
+                    next_unvisited_page(find_next_page_url(soup, current_url), visited)
+                    if page_num < max_pages
+                    else None
                 )
 
         return ScrapeResult(
