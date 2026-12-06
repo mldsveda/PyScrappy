@@ -171,6 +171,29 @@ class TestScrapeResult:
 
         assert result.to_markdown().splitlines()[0] == f"{expected_prefix} Heading"
 
+    @pytest.mark.parametrize(
+        ("heading", "expected_first_line"),
+        [
+            ({"level": "h2"}, "body"),
+            ({"level": "h2", "text": ""}, "body"),
+            ({"level": "h2", "text": None}, "body"),
+            ({"text": "Heading"}, "## Heading"),
+        ],
+    )
+    def test_to_markdown_handles_headings_without_text(self, heading, expected_first_line):
+        """A heading without text is skipped, not a crash.
+
+        The level is read defensively (see the nonstandard-levels test above),
+        so the text has to be read the same way: a user-supplied heading dict
+        missing it used to raise KeyError and take the whole to_markdown() call
+        with it.
+        """
+        result = ScrapeResult(data=[{"text": {"text": "body", "headings": [heading]}}])
+
+        md = result.to_markdown()
+
+        assert md.splitlines()[0] == expected_first_line
+
     def test_to_markdown_preserves_late_table_columns(self):
         result = ScrapeResult(
             data=[

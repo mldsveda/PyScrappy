@@ -90,7 +90,13 @@ class ScrapeResult:
                     if raw_level[:1].lower() == "h" and raw_level[1:].isdigit()
                     else 2
                 )
-                parts.append(f"{'#' * level} {heading['text']}")
+                # The level is read defensively, so the text has to be read the
+                # same way: a heading dict without one must not take the whole
+                # call down with it.
+                heading_text = heading.get("text") or ""
+                if not heading_text:
+                    continue
+                parts.append(f"{'#' * level} {heading_text}")
             body = text.get("text")
             if body:
                 parts.append(body)
