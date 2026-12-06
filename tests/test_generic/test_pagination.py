@@ -6,6 +6,7 @@ from pyscrappy.generic.pagination import (
     _extract_page_number,
     _find_page_number_links,
     find_next_page_url,
+    next_unvisited_page,
 )
 
 
@@ -179,3 +180,19 @@ class TestFindPageNumberLinks:
         soup = _soup("<html><body></body></html>")
         result = _find_page_number_links(soup, "https://example.com")
         assert result == []
+
+
+class TestNextUnvisitedPage:
+    def test_returns_the_next_url_when_it_is_new(self):
+        result = next_unvisited_page("https://example.com/page/2", ["https://example.com/page/1"])
+        assert result == "https://example.com/page/2"
+
+    def test_returns_none_for_an_already_visited_url(self):
+        result = next_unvisited_page("https://example.com/page/1", ["https://example.com/page/1"])
+        assert result is None
+
+    def test_returns_none_when_there_is_no_next_url(self):
+        assert next_unvisited_page(None, ["https://example.com/page/1"]) is None
+
+    def test_returns_none_when_nothing_was_visited_yet_and_there_is_no_next_url(self):
+        assert next_unvisited_page(None, []) is None
